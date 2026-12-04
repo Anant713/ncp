@@ -72,10 +72,10 @@ private:
 
     // Forwarding (route + link write)
     Status Forward(ByteBufConst ENCODED, const NcpHeader& HDR);
-
+    
 private:
+    
     bool mInit = false;
-
     NcpConfig mCfg{};
     const NcpTopology* mTopo = nullptr;
 

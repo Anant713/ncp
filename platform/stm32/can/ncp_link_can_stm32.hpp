@@ -6,7 +6,7 @@
 #else
 #include "stm32g4xx_hal.h"
 #endif
-#include "ncp_link.hpp"
+#include "ncp.hpp"
 
 namespace ncp {
 
@@ -38,4 +38,21 @@ Status NcpStm32CanInit(NcpStm32CanCtx& CTX, FDCAN_HandleTypeDef& HANDLE,
 void NcpStm32CanClose(NcpStm32CanCtx& CTX);
 NcpLink NcpMakeStm32CanLink(NcpStm32CanCtx& CTX);
 
+// Initialize an NCP instance and attach one STM32 FDCAN link.
+// All node, routing-policy, peripheral, and CAN-link settings are supplied by
+// the caller through the arguments below.
+Status InitNcp(Ncp& INSTANCE, NcpStm32CanCtx& CTX,
+               const NcpConfig& NCP_CONFIG, const NcpTopology* TOPOLOGY,
+               FDCAN_HandleTypeDef& HANDLE,
+               const NcpStm32CanConfig& CAN_CONFIG);
+
+// Set the route for this destination and send the caller-provided payload.
+Status SendMessage(Ncp& INSTANCE,const NodeId SRC_NODE,
+                    const PortId SRC_PORT,const NodeId DST_NODE,
+                    const PortId DST_PORT,
+                   InterfaceId OUT_LINK, ByteBufConst PAYLOAD);
+
+Status RegisterReceiver(Ncp& instance, void* context,
+                               Status (*operation)(void*, const NcpDecoded&),
+                               PortId registrarPort);
 } // namespace ncp

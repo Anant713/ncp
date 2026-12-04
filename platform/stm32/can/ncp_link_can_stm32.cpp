@@ -137,83 +137,81 @@ NcpLink NcpMakeStm32CanLink(NcpStm32CanCtx& ctx) {
 }
 
 
-#include <cstdio>
-#include <cstring>
 
-#include "ncp.hpp"
-#include "ncp_link_can_stm32.hpp"
+/*
+    Remeber every ncp object represents a node
+    every NcpStm32CanCtx represents a physical 
+    CAN connection 
+    a single ncp object can have multiple CAN 
+    connections
+
+    Of course you are limited by
+    FDCAN_HandleTypeDef& handle
+    The number of FDCAN's your board can support
+    
+*/
+
+
+Status InitNcp(Ncp& instance, NcpStm32CanCtx& ctx,
+               const NcpConfig& ncpConfig, const NcpTopology* topology,
+               FDCAN_HandleTypeDef& handle,
+               const NcpStm32CanConfig& canConfig) {
+
+
+    //You can keep topology NULL for now
+    //Everything is public kinda don't care about 
+    //topology
+
+    /*
+        for ncp Config you take care of max Packet bytes
+        maxPayload bytes  maxlinks max ports etc by default 
+        they are very small 
+    */
+    if(!instance.IsInit()){
+        Status status = instance.Init(ncpConfig, topology);
+        if (status != Status::OK) return status;
+    }
+    
+    
+
+    Status status = NcpStm32CanInit(ctx, handle, canConfig);
+    if (status != Status::OK) return status;
+
+    status = instance.AddLink(NcpMakeStm32CanLink(ctx));
+    if (status != Status::OK) NcpStm32CanClose(ctx);
+    return status;
+}
 
 
  
+Status SendMessage(Ncp& instance, const NodeId SRC_NODE,
+                    const PortId SRC_PORT,const NodeId DST_NODE,
+                    const PortId DST_PORT,
+                   InterfaceId outLink, ByteBufConst payload) {
+    
+    
+    NcpSendSpec temp_spec{}; 
+    temp_spec.SRC_NODE=SRC_NODE;
+    temp_spec.SRC_PORT=SRC_PORT; 
+    temp_spec.DST_NODE=DST_NODE; 
+    temp_spec.DST_PORT=DST_PORT;
+
+
+    if (temp_spec.DST_NODE != NCP_NODE_BROADCAST) {
+        const Status routeStatus = instance.SetRoute(temp_spec.DST_NODE, outLink);
+        if (routeStatus != Status::OK) return routeStatus;
+    }
+     
+    return instance.Send(temp_spec, payload);
+}
  
+Status RegisterReceiver(Ncp& instance, void* context,
+                               Status (*operation)(void*, const NcpDecoded&),
+                               PortId registrarPort) {
+    NcpEndpoint endpoint{};
+    endpoint.CTX = context;
+    endpoint.ON_PACKET = operation;
+    return instance.RegisterPort(registrarPort, endpoint);
+}
 
-// //The code below is to initialize the CAN-FD of the device
-// static Status InitNcp(Ncp& ncp,NcpStm32CanCtx& canCtx,uint8_t localNode,FDCAN_HandleTypeDef hfdcan1)
-// {
-//     NcpConfig cfg{};
-//     cfg.LOCAL_NODE = localNode;
-//     cfg.SYSTEM_BUS_LINK = 1;
-
-//     Status status = ncp.Init(cfg);
-//     if (status != Status::OK) return status;
-
-//     NcpStm32CanConfig canCfg{};
-//     canCfg.LINK_ID = 1;
-//     canCfg.CAN_ID = 0x321;
-
-//     status = NcpStm32CanInit(canCtx, hfdcan1, canCfg);
-//     if (status != Status::OK) return status;
-
-//     return ncp.AddLink(NcpMakeStm32CanLink(canCtx));
-// }
-
-
-// /*
-//     The code given below is to send 
-//     message
-// */
-
-// static Status SendMessage(const uint8_t* msg,
-//     size_t msg_size, 
-//     NodeId SRC_NODE,PortID SRC_PORT,
-//     NodeId DST_NODE,PortId DST_PORT,
-//     InterfaceId outer_linker)
-// {
-
-//     /*
-//     SetRoute(DST NODE and LINK) 
-//     and checks whether there can be a route
-
-//     VIMP(For current iteration there is no
-//     forwarding implemented so there must exist
-//     a connection between 2 nodes directly
-//     to send data
-//     */
-//     if (ncp.SetRoute(DST_NODE,outer_linker) != Status::OK) {
-//         printf("Could not set route\n");
-//         return;
-//     }
-
-//     //Make sure that  message is of  type uint8_t any time you are sending
-//     //data
-//     NcpSendSpec spec{};
-//     spec.SRC_NODE = SRC_NODE;
-//     spec.DST_NODE = DST_NODE;
-//     spec.SRC_PORT = SRC_PORT;
-//     spec.DST_PORT = DST_PORT;
-
-//     const Status status = ncp.Send(
-//         spec,
-//         ByteBufConst{
-//             message,
-//             msg_size
-//             //Here We are assuming that if you were about to send 
-//             //a string msg_size is -1 sizeof(msg) so that you don't
-//             //send '\0'
-//         });
-//     return status;
-
-//     //printf("Send status: %d\n", static_cast<int>(status));
-// }
- 
 } // namespace ncp

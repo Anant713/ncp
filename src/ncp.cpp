@@ -5,6 +5,7 @@ namespace ncp {
 Ncp::Ncp() {}
 
 Status Ncp::Init(const NcpConfig& CFG, const NcpTopology* TOPO) {
+     
     mCfg = CFG;
     mTopo = TOPO;
     mLinkCount = 0;
@@ -38,6 +39,9 @@ Status Ncp::AddLink(const NcpLink& LINK) {
 
     // Prevent duplicate LINK_ID
     const NcpLinkInfo inf = NcpLinkGetInfo(LINK);
+
+    //This is just to make sure that the Same LINK is not 
+    //put into the arr again
     for (uint8_t i = 0; i < mLinkCount; ++i) {
         if (NcpLinkGetInfo(mLinks[i]).LINK_ID == inf.LINK_ID) return Status::BAD_ARG;
     }
@@ -48,6 +52,8 @@ Status Ncp::AddLink(const NcpLink& LINK) {
 
 Status Ncp::SetRoute(NodeId DST_NODE, InterfaceId OUT_LINK) {
     if (!mInit) return Status::NOT_INIT;
+    //Not the same func lol 
+    //View ncp_route.hpp
     return mRoutes.SetRoute(DST_NODE, OUT_LINK);
 }
 
