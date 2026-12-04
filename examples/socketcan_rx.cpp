@@ -22,7 +22,7 @@ int main() {
     Ncp n;
 
     NcpConfig cfg{};
-    cfg.LOCAL_NODE = 0x01;
+    cfg.LOCAL_NODE = 0x02;
     cfg.SYSTEM_BUS_LINK = 1;
     cfg.LIMITS.MAX_LINKS = 1;
     cfg.LIMITS.MAX_PACKET_BYTES = 64; // keep small for demo
@@ -35,7 +35,7 @@ int main() {
     NcpSocketCanConfig ccfg{};
     ccfg.LINK_ID = 1;
     ccfg.IFNAME = "vcan0";
-    ccfg.MTU_BYTES = 64; // FD-CAN demo
+    ccfg.MTU_BYTES = 32; // FD-CAN demo
     ccfg.CAN_ID = 0x321;
     ccfg.NONBLOCKING = true;
 
@@ -50,7 +50,7 @@ int main() {
     ep.ON_PACKET = &OnRx;
     n.RegisterPort(20, ep);
 
-    std::printf("[RX] Listening on vcan0, CAN_ID=0x%X, DST_NODE=0x01, PORT=20\n", ccfg.CAN_ID);
+    std::printf("[RX] Listening on vcan0, CAN_ID=0x%X, DST_NODE=0x02, PORT=20\n", ccfg.CAN_ID);
 
     while (true) {
         n.PollMany(50);

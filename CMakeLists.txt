@@ -28,18 +28,6 @@ target_compile_features(ncp_core PUBLIC cxx_std_17)
 # Optional alias
 add_library(ncp ALIAS ncp_core)
 
-# Platform-independent examples using an in-memory link. Replace the demo
-# adapter with a hardware link adapter for an actual device connection.
-add_executable(ncp_example_two_nodes examples/two_nodes.cpp)
-target_link_libraries(ncp_example_two_nodes PRIVATE ncp_core)
-target_include_directories(ncp_example_two_nodes PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/examples)
-target_compile_features(ncp_example_two_nodes PRIVATE cxx_std_17)
-
-add_executable(ncp_example_three_node_mesh examples/three_node_mesh.cpp)
-target_link_libraries(ncp_example_three_node_mesh PRIVATE ncp_core)
-target_include_directories(ncp_example_three_node_mesh PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/examples)
-target_compile_features(ncp_example_three_node_mesh PRIVATE cxx_std_17)
-
 # -----------------------------
 # STM32 platform adapters
 # -----------------------------
