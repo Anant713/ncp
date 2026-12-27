@@ -2,6 +2,17 @@
 
 namespace ncp {
 
+namespace {
+uint16_t FragmentPayloadBytes(uint16_t mtu) {
+    const size_t overhead = NCP_HEADER_WIRE_BYTES + NCP_CRC_WIRE_BYTES;
+    if (mtu <= overhead) return 0;
+    const uint16_t available = static_cast<uint16_t>(mtu - overhead);
+    const uint16_t limit = mtu <= 32 ? NCP_SMALL_LINK_FRAGMENT_PAYLOAD_BYTES
+                                      : NCP_FRAGMENT_PAYLOAD_BYTES;
+    return available < limit ? available : limit;
+}
+}
+
 Ncp::Ncp() {}
 
 Status Ncp::Init(const NcpConfig& CFG, const NcpTopology* TOPO) {
@@ -161,9 +172,7 @@ Status Ncp::ProcessFragment(const NcpDecoded& PKT, InterfaceId IN_LINK) {
     const NcpLinkInfo info = NcpLinkGetInfo(mLinks[linkIndex]);
     if (info.MTU_BYTES <= NCP_HEADER_WIRE_BYTES + NCP_CRC_WIRE_BYTES) return Status::PARSE_FAIL;
 
-    uint16_t chunkBytes = static_cast<uint16_t>(
-        info.MTU_BYTES - NCP_HEADER_WIRE_BYTES - NCP_CRC_WIRE_BYTES);
-    if (chunkBytes > NCP_FRAGMENT_PAYLOAD_BYTES) chunkBytes = NCP_FRAGMENT_PAYLOAD_BYTES;
+    const uint16_t chunkBytes = FragmentPayloadBytes(info.MTU_BYTES);
     const uint8_t count = PKT.hdr.total_to_send;
     const uint8_t index = PKT.hdr.curr_index;
     if (count < 2 || count > NCP_MAX_FRAGMENTS_INTERNAL || index == 0 || index > count ||
@@ -176,9 +185,9 @@ Status Ncp::ProcessFragment(const NcpDecoded& PKT, InterfaceId IN_LINK) {
     if (index < count && PKT.payload.SIZE != chunkBytes)
         return Status::PARSE_FAIL;
 
-    const size_t worstCaseBytes = static_cast<size_t>(count) * chunkBytes;
-    if (worstCaseBytes > sizeof(mFragAssemblies[0].DATA) ||
-        worstCaseBytes > mCfg.LIMITS.MAX_PAYLOAD_BYTES + chunkBytes - 1) {
+    const size_t minimumBytes = static_cast<size_t>(count - 1) * chunkBytes + 1;
+    if (minimumBytes > sizeof(mFragAssemblies[0].DATA) ||
+        minimumBytes > mCfg.LIMITS.MAX_PAYLOAD_BYTES) {
         return Status::TOO_LARGE;
     }
 
@@ -326,10 +335,7 @@ Status Ncp::Send(const NcpSendSpec& SPEC, ByteBufConst PAYLOAD) {
     if (!inf.FRAG_ALLOWED || inf.MTU_BYTES <= NCP_HEADER_WIRE_BYTES + NCP_CRC_WIRE_BYTES)
         return Status::MTU_EXCEEDED;
 
-    uint16_t fragmentPayloadBytes = static_cast<uint16_t>(
-        inf.MTU_BYTES - NCP_HEADER_WIRE_BYTES - NCP_CRC_WIRE_BYTES);
-    if (fragmentPayloadBytes > NCP_FRAGMENT_PAYLOAD_BYTES)
-        fragmentPayloadBytes = NCP_FRAGMENT_PAYLOAD_BYTES;
+    const uint16_t fragmentPayloadBytes = FragmentPayloadBytes(inf.MTU_BYTES);
     const size_t fragmentCountSize = (PAYLOAD.SIZE + fragmentPayloadBytes - 1) / fragmentPayloadBytes;
     if (fragmentCountSize < 2 || fragmentCountSize > NCP_MAX_FRAGMENTS_INTERNAL)
         return Status::TOO_LARGE;

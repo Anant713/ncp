@@ -5,7 +5,7 @@
 
 using namespace ncp;
 
-static uint8_t frame[32]{};
+static uint8_t frame[64]{};
 static bool hasFrame = false;
 static unsigned starts = 0;
 static unsigned stops = 0;
@@ -17,7 +17,7 @@ uint32_t HAL_GetTick() { return 0; }
 uint32_t HAL_FDCAN_GetTxFifoFreeLevel(FDCAN_HandleTypeDef*) { return 1; }
 HAL_StatusTypeDef HAL_FDCAN_AddMessageToTxFifoQ(FDCAN_HandleTypeDef*, FDCAN_TxHeaderTypeDef* header, uint8_t* data) {
     assert(header->Identifier == 0x456);
-    assert(header->DataLength == FDCAN_DLC_BYTES_32);
+    assert(header->DataLength == FDCAN_DLC_BYTES_64);
     std::memcpy(frame, data, sizeof(frame));
     hasFrame = true;
     return HAL_OK;
@@ -26,7 +26,7 @@ uint32_t HAL_FDCAN_GetRxFifoFillLevel(FDCAN_HandleTypeDef*, uint32_t) { return h
 HAL_StatusTypeDef HAL_FDCAN_GetRxMessage(FDCAN_HandleTypeDef*, uint32_t, FDCAN_RxHeaderTypeDef* header, uint8_t* data) {
     header->IdType = FDCAN_STANDARD_ID; header->Identifier = 0x456;
     header->RxFrameType = FDCAN_DATA_FRAME; header->FDFormat = FDCAN_FD_CAN;
-    header->DataLength = FDCAN_DLC_BYTES_32;
+    header->DataLength = FDCAN_DLC_BYTES_64;
     std::memcpy(data, frame, sizeof(frame)); hasFrame = false;
     return HAL_OK;
 }
@@ -52,12 +52,15 @@ int main() {
 #ifdef NCP_STM32_HAL_H7
     txHandle.Init.RxFifo0ElmtsNbr = rxHandle.Init.RxFifo0ElmtsNbr = 1;
     txHandle.Init.TxFifoQueueElmtsNbr = rxHandle.Init.TxFifoQueueElmtsNbr = 1;
-    txHandle.Init.RxFifo0ElmtSize = rxHandle.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_32;
-    txHandle.Init.TxElmtSize = rxHandle.Init.TxElmtSize = FDCAN_DATA_BYTES_32;
+    txHandle.Init.RxFifo0ElmtSize = rxHandle.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_64;
+    txHandle.Init.TxElmtSize = rxHandle.Init.TxElmtSize = FDCAN_DATA_BYTES_64;
     NcpStm32CanCtx invalid{};
-    txHandle.Init.TxElmtSize = FDCAN_DATA_BYTES_24;
+    txHandle.Init.TxElmtSize = FDCAN_DATA_BYTES_48;
     assert(NcpStm32CanInit(invalid, txHandle) == Status::BAD_ARG);
-    txHandle.Init.TxElmtSize = FDCAN_DATA_BYTES_32;
+    txHandle.Init.TxElmtSize = FDCAN_DATA_BYTES_64;
+    txHandle.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_48;
+    assert(NcpStm32CanInit(invalid, txHandle) == Status::BAD_ARG);
+    txHandle.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_64;
     txHandle.Init.RxFifo0ElmtsNbr = 0;
     assert(NcpStm32CanInit(invalid, txHandle) == Status::BAD_ARG);
     txHandle.Init.RxFifo0ElmtsNbr = 1;

@@ -27,7 +27,10 @@ static constexpr size_t NCP_HEADER_WIRE_BYTES =
     1 + // CURR_INDEX (1-based fragment index; 1 for unfragmented packets)
     1;  // TOTAL_INDEX (fragment count; 1 for unfragmented packets)
 static constexpr size_t NCP_CRC_WIRE_BYTES = 2; // CRC16
-static constexpr uint16_t NCP_FRAGMENT_PAYLOAD_BYTES = 16;
+// Preserve the original 16-byte chunks for links up to 32 bytes; larger links
+// use up to 49 bytes, filling a 64-byte frame with header and CRC included.
+static constexpr uint16_t NCP_FRAGMENT_PAYLOAD_BYTES = 49;
+static constexpr uint16_t NCP_SMALL_LINK_FRAGMENT_PAYLOAD_BYTES = 16;
 
 // Total bytes required for an encoded packet with payloadLen bytes.
 static inline size_t NCP_ENCODED_BYTES(uint16_t payloadLen) {

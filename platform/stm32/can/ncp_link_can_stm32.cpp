@@ -21,7 +21,7 @@ Status CB_TryWrite(void* ctx, const uint8_t* data, uint16_t len) {
         if ((HAL_GetTick() - start) >= can->CFG.TX_WAIT_TIMEOUT_MS) return Status::BUSY;
     }
 
-    // CAN-FD supports a 32-byte data field. Pad shorter encoded NCP packets
+    // Pad shorter encoded NCP packets to the fixed 64-byte CAN FD frame;
     // with zeros; the NCP decoder checks the packet CRC and ignores zero pad.
     uint8_t frameData[NCP_STM32_CANFD_FRAME_BYTES]{};
     if (len > 0) std::memcpy(frameData, data, len);
@@ -30,7 +30,7 @@ Status CB_TryWrite(void* ctx, const uint8_t* data, uint16_t len) {
     header.Identifier = can->CFG.CAN_ID;
     header.IdType = FDCAN_STANDARD_ID;
     header.TxFrameType = FDCAN_DATA_FRAME;
-    header.DataLength = FDCAN_DLC_BYTES_32;
+    header.DataLength = FDCAN_DLC_BYTES_64;
     header.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
     header.BitRateSwitch = FDCAN_BRS_OFF;
     header.FDFormat = FDCAN_FD_CAN;
@@ -60,7 +60,7 @@ Status CB_TryRead(void* ctx, NcpRxFrame& out) {
         return Status::NO_DATA;
     if (header.RxFrameType != FDCAN_DATA_FRAME || header.FDFormat != FDCAN_FD_CAN)
         return Status::NO_DATA;
-    if (header.DataLength != FDCAN_DLC_BYTES_32) return Status::PARSE_FAIL;
+    if (header.DataLength != FDCAN_DLC_BYTES_64) return Status::PARSE_FAIL;
     if (out.CAPACITY < NCP_STM32_CANFD_FRAME_BYTES) return Status::TOO_LARGE;
 
     std::memcpy(out.DATA, frameData, NCP_STM32_CANFD_FRAME_BYTES);
@@ -82,12 +82,9 @@ Status NcpStm32CanInit(NcpStm32CanCtx& ctx, FDCAN_HandleTypeDef& handle,
 
 #if defined(NCP_STM32_HAL_H7)
     // H7 message RAM is configurable; G4 uses fixed 64-byte FIFO elements.
-    const auto supportsFrame = [](uint32_t size) {
-        return size == FDCAN_DATA_BYTES_32 || size == FDCAN_DATA_BYTES_48 ||
-               size == FDCAN_DATA_BYTES_64;
-    };
     if (handle.Init.RxFifo0ElmtsNbr == 0 || handle.Init.TxFifoQueueElmtsNbr == 0 ||
-        !supportsFrame(handle.Init.RxFifo0ElmtSize) || !supportsFrame(handle.Init.TxElmtSize))
+        handle.Init.RxFifo0ElmtSize != FDCAN_DATA_BYTES_64 ||
+        handle.Init.TxElmtSize != FDCAN_DATA_BYTES_64)
         return Status::BAD_ARG;
 #endif
 

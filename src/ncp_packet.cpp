@@ -117,7 +117,7 @@ Status NcpDecode(ByteBufConst encoded, NcpDecoded& outPkt) {
     const size_t expected = NCP_ENCODED_BYTES(hdr.PAYLOAD_LEN);
     if (encoded.SIZE < expected) return Status::TOO_SMALL;
     // CAN-FD maps a requested byte length to one of its legal wire lengths.
-    // STM32's 32-byte adapter pads short final fragments with zeros. Accept
+    // The STM32 adapter pads shorter packets to its fixed frame size. Accept
     // that zero padding while keeping the CRC over the exact NCP packet bytes.
     if (encoded.SIZE > expected) {
         if (encoded.SIZE > 64) return Status::PARSE_FAIL;

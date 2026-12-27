@@ -11,9 +11,7 @@
 namespace ncp {
 
 
-//Change this if needed(BUT REMEMBER YOU'll ALSO NEED TO CHANAGE 
-// FRAGMENTATION BS)
-static constexpr uint16_t NCP_STM32_CANFD_FRAME_BYTES = 32;
+static constexpr uint16_t NCP_STM32_CANFD_FRAME_BYTES = 64;
 
 struct NcpStm32CanConfig {
     InterfaceId LINK_ID = 1;

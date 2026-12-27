@@ -27,7 +27,7 @@ The core is platform-agnostic C++17. Platform adapters (e.g., Linux SocketCAN, S
 
 The helpers in `platform/stm32/can/ncp_link_can_stm32.hpp` wrap the STM32
 FDCAN adapter. The consuming firmware supplies the HAL, an initialized FDCAN
-handle, and all node, link, port and payload settings. The adapter uses 32-byte
+handle, and all node, link, port and payload settings. The adapter uses 64-byte
 CAN FD frames; CubeMX must configure FD mode, FIFO 0, and at least
 `FILTER_INDEX + 1` standard filter slots. `CAN_ID` selects the standard ID
 used for transmit and receive.
@@ -59,10 +59,15 @@ In CubeMX, select the actual G431 part and package, enable FDCAN1 and configure:
 
 The G4 HAL uses a fixed message RAM layout with 64-byte FIFO elements, so its
 initialization structure has no H7-style FIFO element-size settings. NCP still
-transmits and expects 32-byte frames. If using the H7 adapter instead, configure
+transmits and expects 64-byte frames. If using the H7 adapter instead, configure
 at least one RX FIFO 0 element and one TX FIFO/queue element, each with a data
-field of at least 32 bytes; the adapter checks those settings at initialization.
+field of 64 bytes; the adapter checks those settings at initialization.
 Both peers must use matching nominal bit timing and the same NCP CAN ID.
+All peers on the link must use compatible 64-byte CAN FD framing and updated
+NCP fragmentation: the new 64-byte link carries up to 49 payload bytes per
+fragment, instead of the former 16-byte limit. Update all peers together; older
+32-byte STM32 builds cannot exchange frames with this adapter. Links with an
+MTU of 32 bytes or less retain their previous fragmentation sizing.
 
 For a CMake firmware integration, enable `NCP_PLATFORM_STM32`, select
 `NCP_STM32_HAL_FAMILY=G4` (the default), set `NCP_STM32_HAL_INCLUDE_DIRS` to

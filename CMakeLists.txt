@@ -130,6 +130,14 @@ if(NCP_BUILD_TESTS)
   target_compile_definitions(test_stm32_h7_helpers PRIVATE NCP_STM32_HAL_H7=1)
   add_test(NAME test_stm32_h7_helpers COMMAND test_stm32_h7_helpers)
 
+  add_executable(test_stm32_fd64
+    tests/test_stm32_fd64.cpp
+    platform/stm32/can/ncp_link_can_stm32.cpp
+  )
+  target_link_libraries(test_stm32_fd64 PRIVATE ncp_core)
+  target_include_directories(test_stm32_fd64 PRIVATE tests/stm32_hal_stub platform/stm32/can)
+  add_test(NAME test_stm32_fd64 COMMAND test_stm32_fd64)
+
   add_executable(test_packet tests/test_packet.cpp)
   target_link_libraries(test_packet PRIVATE ncp_core)
   target_include_directories(test_packet PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

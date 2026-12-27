@@ -24,7 +24,7 @@ int main() {
     NcpSocketCanConfig ccfg{};
     ccfg.LINK_ID = 1;
     ccfg.IFNAME = "vcan0";
-    ccfg.MTU_BYTES = 32; // Match the STM32 adapter's fixed 32-byte CAN-FD frames.
+    ccfg.MTU_BYTES = 64; // Match the STM32 adapter's fixed 64-byte CAN FD frames.
     ccfg.CAN_ID = 0x321;
     ccfg.NONBLOCKING = true;
     ccfg.FRAG_ALLOWED = true;

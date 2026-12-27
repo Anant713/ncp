@@ -28,14 +28,12 @@ static Status CB_TryWrite(void* ctx, const uint8_t* data, uint16_t len) {
     if (len > c->INFO.MTU_BYTES) return Status::TOO_LARGE;
     if (len > 64) return Status::TOO_LARGE;
 
-    // When configured with a 32-byte MTU, match the STM32 adapter's fixed-size
-    // CAN-FD frames. NCP packets can be shorter; the zero-initialized tail is
-    // padding and is ignored by the NCP decoder after CRC validation.
-    constexpr uint16_t STM32_COMPAT_FD_BYTES = 32;
-    const bool fixed32ByteFd = c->INFO.MTU_BYTES == STM32_COMPAT_FD_BYTES;
+    // Preserve 32-byte compatibility and pad 64-byte links to match the STM32
+    // adapter. The decoder checks the CRC before accepting zero padding.
+    const bool fixedFdSize = c->INFO.MTU_BYTES == 32 || c->INFO.MTU_BYTES == 64;
 
     // Classic CAN frame for links configured for classic CAN.
-    if (len <= 8 && !fixed32ByteFd && c->INFO.MTU_BYTES <= 8) {
+    if (len <= 8 && !fixedFdSize && c->INFO.MTU_BYTES <= 8) {
         struct can_frame fr{};
         fr.can_id  = static_cast<canid_t>(c->CFG.CAN_ID);
         fr.can_dlc = static_cast<__u8>(len);
@@ -46,11 +44,11 @@ static Status CB_TryWrite(void* ctx, const uint8_t* data, uint16_t len) {
         return Status::IO_FAIL;
     }
 
-    // CAN-FD frame. In STM32-compatible mode, send a padded 32-byte frame.
+    // CAN FD frame; the zero-initialized tail supplies any required padding.
     struct canfd_frame fr{};
     fr.can_id = static_cast<canid_t>(c->CFG.CAN_ID);
-    fr.len    = static_cast<__u8>(fixed32ByteFd ? STM32_COMPAT_FD_BYTES : len);
-    std::memcpy(fr.data, data, len);
+    fr.len    = static_cast<__u8>(fixedFdSize ? c->INFO.MTU_BYTES : len);
+    if (len > 0) std::memcpy(fr.data, data, len);
 
     const ssize_t n = ::write(c->FD, &fr, sizeof(fr));
     if (n == static_cast<ssize_t>(sizeof(fr))) return Status::OK;
