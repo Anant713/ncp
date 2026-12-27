@@ -41,17 +41,26 @@ NcpLink NcpMakeStm32CanLink(NcpStm32CanCtx& CTX);
 // Initialize an NCP instance and attach one STM32 FDCAN link.
 // All node, routing-policy, peripheral, and CAN-link settings are supplied by
 // the caller through the arguments below.
+// Initialize the node only if it is not already initialized; subsequent calls
+// attach another link and do not replace the existing node configuration.
+// All contexts, handles, and topology must remain valid while the node uses them.
 Status InitNcp(Ncp& INSTANCE, NcpStm32CanCtx& CTX,
                const NcpConfig& NCP_CONFIG, const NcpTopology* TOPOLOGY,
                FDCAN_HandleTypeDef& HANDLE,
                const NcpStm32CanConfig& CAN_CONFIG);
 
-// Set the route for this destination and send the caller-provided payload.
+// Set the unicast route and send the caller-provided specification and payload.
+// Broadcast uses the node's configured SYSTEM_BUS_LINK.
+Status SendMessage(Ncp& INSTANCE, const NcpSendSpec& SPEC,
+                   InterfaceId OUT_LINK, ByteBufConst PAYLOAD);
+
+// Convenience overload for callers that do not request an ACK.
 Status SendMessage(Ncp& INSTANCE,const NodeId SRC_NODE,
                     const PortId SRC_PORT,const NodeId DST_NODE,
                     const PortId DST_PORT,
                    InterfaceId OUT_LINK, ByteBufConst PAYLOAD);
 
+// The callback and its context must remain valid until the port is unregistered.
 Status RegisterReceiver(Ncp& instance, void* context,
                                Status (*operation)(void*, const NcpDecoded&),
                                PortId registrarPort);

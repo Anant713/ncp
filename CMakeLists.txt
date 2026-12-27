@@ -57,8 +57,8 @@ if(NCP_PLATFORM_STM32)
 
   # Callable examples for a CubeMX firmware main loop (no competing main()).
   add_library(ncp_examples_stm32_can STATIC
-    examples/socketcanstm_rx.cpp
-    examples/socketcanstm_tx.cpp
+    examples/receiver_stm.cpp
+    examples/sender_stm.cpp
   )
   target_link_libraries(ncp_examples_stm32_can PUBLIC ncp_platform_stm32_can)
   target_include_directories(ncp_examples_stm32_can PUBLIC
@@ -111,6 +111,15 @@ endif()
 # -----------------------------
 if(NCP_BUILD_TESTS)
   enable_testing()
+
+  # Host HAL stub exercises the STM32 helper API without an MCU SDK.
+  add_executable(test_stm32_helpers
+    tests/test_stm32_helpers.cpp
+    platform/stm32/can/ncp_link_can_stm32.cpp
+  )
+  target_link_libraries(test_stm32_helpers PRIVATE ncp_core)
+  target_include_directories(test_stm32_helpers PRIVATE tests/stm32_hal_stub platform/stm32/can)
+  add_test(NAME test_stm32_helpers COMMAND test_stm32_helpers)
 
   add_executable(test_packet tests/test_packet.cpp)
   target_link_libraries(test_packet PRIVATE ncp_core)

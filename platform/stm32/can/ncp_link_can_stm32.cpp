@@ -184,27 +184,26 @@ Status InitNcp(Ncp& instance, NcpStm32CanCtx& ctx,
 
 
  
-Status SendMessage(Ncp& instance, const NodeId SRC_NODE,
-                    const PortId SRC_PORT,const NodeId DST_NODE,
-                    const PortId DST_PORT,
+Status SendMessage(Ncp& instance, const NcpSendSpec& spec,
                    InterfaceId outLink, ByteBufConst payload) {
-    
-    
-    NcpSendSpec temp_spec{}; 
-    temp_spec.SRC_NODE=SRC_NODE;
-    temp_spec.SRC_PORT=SRC_PORT; 
-    temp_spec.DST_NODE=DST_NODE; 
-    temp_spec.DST_PORT=DST_PORT;
-
-
-    if (temp_spec.DST_NODE != NCP_NODE_BROADCAST) {
-        const Status routeStatus = instance.SetRoute(temp_spec.DST_NODE, outLink);
+    if (spec.DST_NODE != NCP_NODE_BROADCAST) {
+        const Status routeStatus = instance.SetRoute(spec.DST_NODE, outLink);
         if (routeStatus != Status::OK) return routeStatus;
     }
-     
-    return instance.Send(temp_spec, payload);
+    return instance.Send(spec, payload);
 }
- 
+
+Status SendMessage(Ncp& instance, const NodeId SRC_NODE,
+                   const PortId SRC_PORT, const NodeId DST_NODE,
+                   const PortId DST_PORT, InterfaceId outLink, ByteBufConst payload) {
+    NcpSendSpec spec{};
+    spec.SRC_NODE = SRC_NODE;
+    spec.SRC_PORT = SRC_PORT;
+    spec.DST_NODE = DST_NODE;
+    spec.DST_PORT = DST_PORT;
+    return SendMessage(instance, spec, outLink, payload);
+}
+
 Status RegisterReceiver(Ncp& instance, void* context,
                                Status (*operation)(void*, const NcpDecoded&),
                                PortId registrarPort) {
