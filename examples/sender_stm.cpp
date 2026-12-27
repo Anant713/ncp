@@ -1,4 +1,4 @@
-#include "ncp_link_can_stm32.hpp"
+    #include "ncp_link_can_stm32.hpp"
 
 // CubeMX provides this handle. Initialize FDCAN before calling SenderInit().
 extern "C" FDCAN_HandleTypeDef hfdcan1;

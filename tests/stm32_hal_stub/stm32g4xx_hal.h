@@ -1,6 +1,12 @@
 #pragma once
 #include <cstdint>
-struct FDCAN_InitTypeDef { uint32_t FrameFormat = 0; uint32_t StdFiltersNbr = 0; };
+struct FDCAN_InitTypeDef {
+    uint32_t FrameFormat = 0; uint32_t StdFiltersNbr = 0;
+#ifdef NCP_STM32_HAL_H7
+    uint32_t RxFifo0ElmtsNbr = 0, RxFifo0ElmtSize = 0;
+    uint32_t TxFifoQueueElmtsNbr = 0, TxElmtSize = 0;
+#endif
+};
 struct FDCAN_HandleTypeDef { FDCAN_InitTypeDef Init{}; };
 struct FDCAN_FilterTypeDef { uint32_t IdType, FilterIndex, FilterType, FilterConfig, FilterID1, FilterID2; };
 struct FDCAN_TxHeaderTypeDef { uint32_t Identifier, IdType, TxFrameType, DataLength, ErrorStateIndicator, BitRateSwitch, FDFormat, TxEventFifoControl, MessageMarker; };
@@ -10,7 +16,11 @@ enum HAL_StatusTypeDef { HAL_OK, HAL_ERROR, HAL_BUSY };
 #define FDCAN_EXTENDED_ID 1u
 #define FDCAN_ACCEPT_IN_RX_FIFO0 0u
 #define FDCAN_DATA_FRAME 0u
-#define FDCAN_DLC_BYTES_32 32u
+#define FDCAN_DLC_BYTES_32 13u
+#define FDCAN_DATA_BYTES_24 8u
+#define FDCAN_DATA_BYTES_32 10u
+#define FDCAN_DATA_BYTES_48 14u
+#define FDCAN_DATA_BYTES_64 18u
 #define FDCAN_ESI_ACTIVE 0u
 #define FDCAN_BRS_OFF 0u
 #define FDCAN_FD_CAN 1u

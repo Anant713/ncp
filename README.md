@@ -32,6 +32,45 @@ CAN FD frames; CubeMX must configure FD mode, FIFO 0, and at least
 `FILTER_INDEX + 1` standard filter slots. `CAN_ID` selects the standard ID
 used for transmit and receive.
 
+### STM32G431xB setup
+
+The STM32G431xB has one FDCAN controller, FDCAN1, and supports CAN FD
+(datasheet DS12589, section 3.33). The adapter already uses the STM32G4 HAL by
+default; the application must supply the CubeG4 HAL and CMSIS headers and
+compile/link the Cube-generated HAL and board initialization code. Do not use
+the H7 HAL header in this repository for a G431 build.
+
+In CubeMX, select the actual G431 part and package, enable FDCAN1 and configure:
+
+- Its kernel clock and nominal bit timing to match the other nodes. Select an
+  FD-capable frame format. This adapter sends FD frames with bit-rate switching
+  disabled, so the data phase uses the nominal bit rate.
+- FDCAN1 RX and TX alternate-function pins appropriate to the package and
+  board wiring. For example, the datasheet lists PA11 RX and PA12 TX on AF9;
+  confirm that the pins are available on the chosen package and board.
+- At least one standard filter (`StdFiltersNbr >= 1` with the default filter
+  index). The adapter configures that filter, rejects unmatched and remote
+  frames globally, and starts the peripheral; call it after `MX_FDCAN1_Init()`
+  and before starting FDCAN yourself. It polls RX FIFO 0 and does not require
+  FDCAN interrupts. Other code sharing the peripheral must account for these
+  filter and start/stop settings.
+- A CAN FD-capable external transceiver and correctly terminated CAN bus. The
+  MCU's TX/RX pins cannot connect directly to CANH/CANL.
+
+The G4 HAL uses a fixed message RAM layout with 64-byte FIFO elements, so its
+initialization structure has no H7-style FIFO element-size settings. NCP still
+transmits and expects 32-byte frames. If using the H7 adapter instead, configure
+at least one RX FIFO 0 element and one TX FIFO/queue element, each with a data
+field of at least 32 bytes; the adapter checks those settings at initialization.
+Both peers must use matching nominal bit timing and the same NCP CAN ID.
+
+For a CMake firmware integration, enable `NCP_PLATFORM_STM32`, select
+`NCP_STM32_HAL_FAMILY=G4` (the default), set `NCP_STM32_HAL_INCLUDE_DIRS` to
+the CubeG4 HAL, CMSIS device, CMSIS core, and application configuration include
+directories, and link `ncp_platform_stm32_can` with the firmware's HAL and
+startup code. Set the usual STM32 device and HAL module definitions in the
+firmware build. For H7, select `NCP_STM32_HAL_FAMILY=H7` instead.
+
 For example, after the firmware initializes FDCAN:
 
 ```cpp

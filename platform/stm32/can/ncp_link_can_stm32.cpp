@@ -1,12 +1,5 @@
-/*
-This is made for 
-
-STM32H7A3VIT6
-
-Primarily because it can support FD-CAN and is in inventory
-
-*/
-
+//THis version is built taking 
+//into account STM32G431KB 
 
 #include "ncp_link_can_stm32.hpp"
 
@@ -86,6 +79,17 @@ Status NcpStm32CanInit(NcpStm32CanCtx& ctx, FDCAN_HandleTypeDef& handle,
                            handle.Init.FrameFormat == FDCAN_FRAME_FD_BRS;
     if (!fdEnabled || cfg.FILTER_INDEX >= handle.Init.StdFiltersNbr)
         return Status::BAD_ARG;
+
+#if defined(NCP_STM32_HAL_H7)
+    // H7 message RAM is configurable; G4 uses fixed 64-byte FIFO elements.
+    const auto supportsFrame = [](uint32_t size) {
+        return size == FDCAN_DATA_BYTES_32 || size == FDCAN_DATA_BYTES_48 ||
+               size == FDCAN_DATA_BYTES_64;
+    };
+    if (handle.Init.RxFifo0ElmtsNbr == 0 || handle.Init.TxFifoQueueElmtsNbr == 0 ||
+        !supportsFrame(handle.Init.RxFifo0ElmtSize) || !supportsFrame(handle.Init.TxElmtSize))
+        return Status::BAD_ARG;
+#endif
 
     ctx.HANDLE = &handle;
     ctx.CFG = cfg;

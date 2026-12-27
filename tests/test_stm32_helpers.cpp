@@ -17,6 +17,7 @@ uint32_t HAL_GetTick() { return 0; }
 uint32_t HAL_FDCAN_GetTxFifoFreeLevel(FDCAN_HandleTypeDef*) { return 1; }
 HAL_StatusTypeDef HAL_FDCAN_AddMessageToTxFifoQ(FDCAN_HandleTypeDef*, FDCAN_TxHeaderTypeDef* header, uint8_t* data) {
     assert(header->Identifier == 0x456);
+    assert(header->DataLength == FDCAN_DLC_BYTES_32);
     std::memcpy(frame, data, sizeof(frame));
     hasFrame = true;
     return HAL_OK;
@@ -48,6 +49,19 @@ int main() {
     FDCAN_HandleTypeDef txHandle{}, rxHandle{};
     txHandle.Init.FrameFormat = rxHandle.Init.FrameFormat = FDCAN_FRAME_FD_NO_BRS;
     txHandle.Init.StdFiltersNbr = rxHandle.Init.StdFiltersNbr = 1;
+#ifdef NCP_STM32_HAL_H7
+    txHandle.Init.RxFifo0ElmtsNbr = rxHandle.Init.RxFifo0ElmtsNbr = 1;
+    txHandle.Init.TxFifoQueueElmtsNbr = rxHandle.Init.TxFifoQueueElmtsNbr = 1;
+    txHandle.Init.RxFifo0ElmtSize = rxHandle.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_32;
+    txHandle.Init.TxElmtSize = rxHandle.Init.TxElmtSize = FDCAN_DATA_BYTES_32;
+    NcpStm32CanCtx invalid{};
+    txHandle.Init.TxElmtSize = FDCAN_DATA_BYTES_24;
+    assert(NcpStm32CanInit(invalid, txHandle) == Status::BAD_ARG);
+    txHandle.Init.TxElmtSize = FDCAN_DATA_BYTES_32;
+    txHandle.Init.RxFifo0ElmtsNbr = 0;
+    assert(NcpStm32CanInit(invalid, txHandle) == Status::BAD_ARG);
+    txHandle.Init.RxFifo0ElmtsNbr = 1;
+#endif
     NcpStm32CanConfig canCfg{}; canCfg.CAN_ID = 0x456; canCfg.LINK_ID = 3;
     NcpConfig txCfg{}, rxCfg{}; txCfg.LOCAL_NODE = 1; rxCfg.LOCAL_NODE = 2;
     Ncp tx, rx; NcpStm32CanCtx txCtx{}, rxCtx{};
