@@ -145,6 +145,10 @@ if(NCP_BUILD_TESTS)
   target_compile_features(test_ncp_loopback PRIVATE cxx_std_17)
   add_test(NAME test_ncp_loopback COMMAND test_ncp_loopback)
 
+  add_executable(test_receipt_ack tests/test_receipt_ack.cpp)
+  target_link_libraries(test_receipt_ack PRIVATE ncp_core)
+  add_test(NAME test_receipt_ack COMMAND test_receipt_ack)
+
   add_executable(test_policy tests/test_policy.cpp)
   target_link_libraries(test_policy PRIVATE ncp_core)
   target_include_directories(test_policy PRIVATE

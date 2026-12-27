@@ -123,8 +123,22 @@ be closed and the node reinitialized before reusing that link context.
 and payload. It also has an overload accepting source/destination node and port
 arguments directly. For broadcast the helper uses the node's configured system
 bus link. A successful send means the local link accepted the frame; it does not
-confirm that the receiver processed it. Although the full specification accepts
-`ACK_REQUESTED`, ACK generation and reliability are not implemented.
+confirm that the receiver processed it. With `ACK_REQUESTED` on a unicast
+message, the receiver attempts a receipt ACK after successful reassembly (or
+decoding for an unfragmented message), before invoking the endpoint. An ACK is
+an empty NCP control packet with source/destination nodes and ports swapped and
+the original sequence number, sent on the incoming link. Broadcasts are not
+ACKed. `ACK_TX_OK`, `ACK_TX_FAIL` and `ACK_RX` health counters report ACK
+activity; TX success means the link accepted the ACK. The sender does not yet
+match ACKs to sends, wait for them, send NACKs, or retry. An ACK therefore does
+not confirm endpoint execution or provide reliable delivery.
+
+The sender must call `PollOnce()` or `PollMany()` to receive ACKs. A valid ACK
+increments `ACK_RX`, but that counter only shows that an ACK arrived; it does
+not identify which send it acknowledges. `Send()` returns when the local link
+accepts the outgoing frames, without waiting for the receiver. Tracking each
+message, matching its ACK, and handling a missing ACK are still needed for
+reliable delivery.
 
 Call `node.PollOnce()` or `node.PollMany()` regularly in the receiver's main
 loop. The endpoint executes synchronously during polling and its payload is a

@@ -12,6 +12,9 @@ struct NcpHealth {
     // --------------------------
     uint32_t RX_OK = 0;
     uint32_t TX_OK = 0;
+    uint32_t ACK_TX_OK = 0;
+    uint32_t ACK_TX_FAIL = 0;
+    uint32_t ACK_RX = 0;
 
     // --------------------------
     // Decode / integrity failures

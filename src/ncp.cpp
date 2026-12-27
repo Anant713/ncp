@@ -122,6 +122,33 @@ Status Ncp::DeliverLocal(const NcpDecoded& PKT) {
     return ep.ON_PACKET(ep.CTX, PKT);
 }
 
+void Ncp::SendReceiptAck(const NcpHeader& hdr, InterfaceId inLink) {
+    if (!NCP_HAS_FLAG(hdr.FLAGS, NcpFlag::ACK_REQUESTED) ||
+        hdr.DST_NODE == NCP_NODE_BROADCAST ||
+        NCP_HAS_FLAG(hdr.FLAGS, NcpFlag::IS_ACK)) return;
+
+    NcpHeader ack{};
+    ack.FLAGS = NCP_FLAG(NcpFlag::IS_ACK);
+    ack.SRC_NODE = hdr.DST_NODE;
+    ack.DST_NODE = hdr.SRC_NODE;
+    ack.SRC_PORT = hdr.DST_PORT;
+    ack.DST_PORT = hdr.SRC_PORT;
+    ack.SEQ = hdr.SEQ;
+    // Keep the ACK in its own buffer: the received packet can alias mRxBuf,
+    // and an endpoint may use mTxBuf when it sends a reply.
+    uint8_t buffer[NCP_HEADER_WIRE_BYTES + NCP_CRC_WIRE_BYTES]{};
+    size_t length = 0;
+    const int index = FindLinkIndex(inLink);
+    if (index < 0 || !IsTxAllowed(ack, inLink) ||
+        NcpEncode(ack, {}, {buffer, sizeof(buffer)}, length) != Status::OK ||
+        length > NcpLinkGetInfo(mLinks[index]).MTU_BYTES ||
+        NcpLinkTryWrite(mLinks[index], buffer, static_cast<uint16_t>(length)) != Status::OK) {
+        ++mHealth.ACK_TX_FAIL;
+        return;
+    }
+    ++mHealth.ACK_TX_OK;
+}
+
 void Ncp::ClearFragmentAssembly() {
     for (uint8_t slot = 0; slot < NCP_REASSEMBLY_SLOTS; ++slot)
         mFragAssemblies[slot] = NcpFragAssembly{};
@@ -230,6 +257,7 @@ Status Ncp::ProcessFragment(const NcpDecoded& PKT, InterfaceId IN_LINK) {
     complete.payload.DATA = assembly->DATA;
     complete.payload.SIZE = fullLength;
 
+    SendReceiptAck(complete.hdr, IN_LINK);
     const Status delivered = DeliverLocal(complete);
     *assembly = NcpFragAssembly{};
     return delivered;
@@ -373,6 +401,18 @@ Status Ncp::PollOnce() {
         // Local delivery rules
         if (pkt.hdr.DST_NODE == mCfg.LOCAL_NODE || pkt.hdr.DST_NODE == NCP_NODE_BROADCAST) {
             const InterfaceId inLink = NcpLinkGetInfo(mLinks[i]).LINK_ID;
+            if (NCP_HAS_FLAG(pkt.hdr.FLAGS, NcpFlag::IS_ACK)) {
+                // ACKs are control packets, never endpoint messages.
+                if (pkt.hdr.DST_NODE == mCfg.LOCAL_NODE && pkt.payload.SIZE == 0 &&
+                    !NCP_HAS_FLAG(pkt.hdr.FLAGS, NcpFlag::IS_FRAGMENT) &&
+                    !NCP_HAS_FLAG(pkt.hdr.FLAGS, NcpFlag::ACK_REQUESTED))
+                    ++mHealth.ACK_RX;
+                else
+                    ++mHealth.RX_PARSE_FAIL;
+                continue;
+            }
+            if (!NCP_HAS_FLAG(pkt.hdr.FLAGS, NcpFlag::IS_FRAGMENT))
+                SendReceiptAck(pkt.hdr, inLink);
             Status del = NCP_HAS_FLAG(pkt.hdr.FLAGS, NcpFlag::IS_FRAGMENT)
                 ? ProcessFragment(pkt, inLink)
                 : DeliverLocal(pkt);

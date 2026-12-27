@@ -39,8 +39,8 @@ public:
     Status RegisterPort(PortId PORT, const NcpEndpoint& EP);
     Status UnregisterPort(PortId PORT);
 
-    // Send a payload as an NCP packet (no fragmentation in v1).
-    // ACK_REQUESTED may be set; reliable behavior is implemented later.
+    // Send a payload, fragmenting it when necessary. ACK_REQUESTED requests a
+    // receipt ACK; sending does not wait for it or automatically retry.
     Status Send(const NcpSendSpec& SPEC, ByteBufConst PAYLOAD);
 
     // Poll RX once: attempts to read at most one frame from each link and process it.
@@ -65,6 +65,9 @@ private:
 
     // Local delivery (port demux)
     Status DeliverLocal(const NcpDecoded& PKT);
+
+    // Best-effort receipt ACK on the incoming link, before endpoint delivery.
+    void SendReceiptAck(const NcpHeader& HDR, InterfaceId IN_LINK);
 
     // Collect a fragmented message and deliver it only when all parts arrive.
     Status ProcessFragment(const NcpDecoded& PKT, InterfaceId IN_LINK);
